@@ -97,7 +97,7 @@ Save the generated value as `LEKHA_API_KEY` in `.env`. Set the matching
 uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Interactive docs: `http://localhost:8000/docs`
+Set `LEKHA_ENABLE_API_DOCS=1` in your local `.env` before starting the server if you want the interactive documentation at `http://localhost:8000/docs`.
 
 ### 3. Get a motion design plan
 
@@ -163,7 +163,7 @@ print(f"ASS file saved to: {result['ass_path']}")
 | POST | `/api/v1/transcribe` | Audio/video → word-level timestamps |
 | POST | `/api/v1/process` | Full pipeline → words + groups + motion design |
 
-Full OpenAPI schema: `http://localhost:8000/openapi.json`
+With local documentation enabled, the OpenAPI schema is available at `http://localhost:8000/openapi.json`.
 
 ---
 
@@ -227,6 +227,7 @@ Every template uses the four word-state classes:
 | `OPENAI_API_KEY` | For Whisper ASR | — | OpenAI Whisper access, including Arabic |
 | `SARVAM_API_KEY` | For Indic ASR | — | Sarvam AI access |
 | `ALLOWED_ORIGINS` | For cross-origin browser access | Empty | Explicit comma-separated CORS origins |
+| `LEKHA_ENABLE_API_DOCS` | No | `0` | Set to `1` for local interactive docs and the OpenAPI schema |
 
 ## Hosting and data handling
 

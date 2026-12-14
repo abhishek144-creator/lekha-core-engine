@@ -19,15 +19,19 @@ from request_limits import MAX_UPLOAD_BYTES, RequestLimits
 
 load_dotenv()
 logger = logging.getLogger(__name__)
+docs_enabled = os.environ.get("LEKHA_ENABLE_API_DOCS") == "1"
 
 app = FastAPI(
     title="Lekha Core API",
     description="Motion design, word-level transcription and ASS subtitles. Processing requests require a bearer API key.",
     version="1.0.0",
+    openapi_url="/openapi.json" if docs_enabled else None,
     license_info={"name": "MIT", "url": "https://opensource.org/licenses/MIT"},
 )
 app.add_middleware(RequestLimits, api_key=os.environ.get("LEKHA_API_KEY", ""))
 origins = [origin.strip() for origin in os.environ.get("ALLOWED_ORIGINS", "").split(",") if origin.strip()]
+if "*" in origins:
+    raise RuntimeError("ALLOWED_ORIGINS requires an explicit list of trusted origins.")
 if origins:
     app.add_middleware(
         CORSMiddleware,

@@ -18,6 +18,7 @@ def api(monkeypatch, tmp_path):
     monkeypatch.setenv("LEKHA_API_KEY", TEST_KEY)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("SARVAM_API_KEY", raising=False)
+    monkeypatch.setenv("LEKHA_ENABLE_API_DOCS", "0")
     monkeypatch.setenv("ALLOWED_ORIGINS", "https://client.example")
     module = importlib.reload(main)
     yield TestClient(module.app, raise_server_exceptions=False)
@@ -102,3 +103,21 @@ def test_cors_does_not_grant_unlisted_origins(api):
         "Origin": "https://other.example", "Access-Control-Request-Method": "POST",
     })
     assert "access-control-allow-origin" not in denied.headers
+
+
+def test_schema_and_docs_are_off_unless_enabled(api, monkeypatch):
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert api.get(path).status_code == 404
+    monkeypatch.setenv("LEKHA_ENABLE_API_DOCS", "1")
+    module = importlib.reload(main)
+    client = TestClient(module.app)
+    assert client.get("/docs").status_code == 200
+    assert client.get("/openapi.json").status_code == 200
+
+
+def test_wildcard_cors_is_rejected_at_startup(api, monkeypatch):
+    with monkeypatch.context() as env:
+        env.setenv("ALLOWED_ORIGINS", "*")
+        with pytest.raises(RuntimeError, match="explicit list"):
+            importlib.reload(main)
+    importlib.reload(main)

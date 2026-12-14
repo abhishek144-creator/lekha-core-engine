@@ -29,7 +29,7 @@ cp .env.example .env               # set LEKHA_API_KEY and any provider keys
 uvicorn main:app --reload
 ```
 
-Visit `http://localhost:8000/docs` for the interactive API documentation.
+For interactive API documentation, set `LEKHA_ENABLE_API_DOCS=1` before starting the local server and visit `http://localhost:8000/docs`.
 
 ---
 
