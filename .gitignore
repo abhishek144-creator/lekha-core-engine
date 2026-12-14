@@ -17,6 +17,9 @@ env/
 
 # Environment secrets
 .env
+.env.*
+!.env.example
+.test-deps/
 
 # Editor
 .vscode/

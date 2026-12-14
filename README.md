@@ -85,12 +85,16 @@ cd lekha-core-engine
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env          # add your API keys
+python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
+
+Save the generated value as `LEKHA_API_KEY` in `.env`. Set the matching
+`LEKHA_API_KEY` variable in the client shell before running the examples.
 
 ### 2. Start the server
 
 ```bash
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 Interactive docs: `http://localhost:8000/docs`
@@ -99,6 +103,7 @@ Interactive docs: `http://localhost:8000/docs`
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/design \
+  -H "Authorization: Bearer ${LEKHA_API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"transcript": "The future belongs to those who believe in beauty. Every word matters. Start now."}'
 ```
@@ -107,6 +112,7 @@ curl -X POST http://localhost:8000/api/v1/design \
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/transcribe \
+  -H "Authorization: Bearer ${LEKHA_API_KEY}" \
   -F "video=@clip.mp4" \
   -F "language=en"
 ```
@@ -115,6 +121,7 @@ curl -X POST http://localhost:8000/api/v1/transcribe \
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/sync/ass \
+  -H "Authorization: Bearer ${LEKHA_API_KEY}" \
   -F "video=@clip.mp4" \
   -F "language=en" \
   -F "karaoke=true" \
@@ -216,9 +223,18 @@ Every template uses the four word-state classes:
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `OPENAI_API_KEY` | For Latin ASR | — | OpenAI Whisper access |
+| `LEKHA_API_KEY` | For processing over HTTP | — | Server-side bearer credential of at least 32 bytes |
+| `OPENAI_API_KEY` | For Whisper ASR | — | OpenAI Whisper access, including Arabic |
 | `SARVAM_API_KEY` | For Indic ASR | — | Sarvam AI access |
-| `ALLOWED_ORIGINS` | No | `*` | CORS origins (comma-separated) |
+| `ALLOWED_ORIGINS` | For cross-origin browser access | Empty | Explicit comma-separated CORS origins |
+
+## Hosting and data handling
+
+- Keep the shared key in trusted clients and hosting secrets. Put public clients behind an authenticated server or API gateway. Serve HTTPS at the ingress and apply connection, request and spending limits there. Each API worker accepts up to four simultaneous POST requests and 30 starts per minute.
+- JSON requests have a 1 MiB limit and media files a 25 MB limit. Uploads time out after 30 seconds. The transcription client uses a 60-second network timeout and disables SDK retries. The current Sarvam REST API also limits audio duration. See [Sarvam's REST API limits](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api).
+- Design and timestamp grouping run locally. The transcription routes send the uploaded file to OpenAI or Sarvam according to the language. The API removes its temporary files when the call ends and returns processing responses with `Cache-Control: no-store`. Review provider retention, contracts and legal requirements before sending personal media. Python library callers are responsible for files they pass in and subtitle files they ask the library to write.
+- This project is a processing library and API. The deployment operator manages client access, service logs, incident response, provider agreements and any user-facing notice or deletion workflow needed for their integration.
+- Run `python -m pip_audit -r requirements.txt` in the release environment. Follow the deployment provider’s certificate and hybrid TLS instructions for each public hostname.
 
 ---
 
