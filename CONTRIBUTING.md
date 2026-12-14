@@ -25,11 +25,11 @@ cd lekha-core-engine
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env               # fill in your API keys
+cp .env.example .env               # set LEKHA_API_KEY and any provider keys
 uvicorn main:app --reload
 ```
 
-Visit `http://localhost:8000/docs` for the interactive API documentation.
+For interactive API documentation, set `LEKHA_ENABLE_API_DOCS=1` before starting the local server and visit `http://localhost:8000/docs`.
 
 ---
 
@@ -43,10 +43,11 @@ Visit `http://localhost:8000/docs` for the interactive API documentation.
 | Sarvam AI SDK | Indic language ASR |
 | python-dotenv | Secret management |
 
-Run the test suite (once tests are added):
+Run the API tests with provider calls mocked:
 
 ```bash
-pytest -v
+python -m pip install pytest httpx2
+python -m pytest -q
 ```
 
 ---

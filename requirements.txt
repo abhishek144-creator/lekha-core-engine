@@ -2,18 +2,17 @@
 # Install: pip install -r requirements.txt
 
 # ── Web API ──────────────────────────────────────────────────────────────────
-fastapi>=0.111.0
+fastapi>=0.168.0
 uvicorn[standard]>=0.29.0
-python-multipart>=0.0.9      # Required for FastAPI file/form uploads
+python-multipart>=0.0.34     # Required for FastAPI file/form uploads
 pydantic>=2.0.0
 
 # ── AI / ASR backends ────────────────────────────────────────────────────────
 openai>=1.30.0               # Whisper word-level transcription
-sarvamai>=0.1.0              # Sarvam AI — Indic language ASR
+sarvamai>=0.1.50             # Sarvam AI — Indic word timestamps
 
 # ── Utilities ────────────────────────────────────────────────────────────────
 python-dotenv>=1.0.0         # .env variable loading
-requests>=2.31.0
 
 # ── Standard library (no install needed, listed for clarity) ─────────────────
 # os, math, re, tempfile, uuid, typing — all built-in

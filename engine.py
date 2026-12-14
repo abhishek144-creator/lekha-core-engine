@@ -64,6 +64,13 @@ SCRIPT_RANGES: dict[str, tuple[int, int]] = {
 
 # Default fallback font for Latin / unrecognised scripts
 DEFAULT_FONT = "Arial"
+SARVAM_LANGUAGES = {"hi", "ta", "te", "kn", "ml"}
+PROVIDER_TIMEOUT_SECONDS = 60
+ASS_LITERALS = str.maketrans({"\\": "＼", "{": "｛", "}": "｝"})
+
+
+def ass_dialogue(text: str) -> str:
+    return r"\N".join(text.translate(ASS_LITERALS).splitlines())
 
 # ---------------------------------------------------------------------------
 # WPS Pacing Thresholds
@@ -190,7 +197,7 @@ class LekhaEngine:
     Environment Variables
     ---------------------
     OPENAI_API_KEY   — OpenAI Whisper / GPT access.
-    SARVAM_API_KEY   — Sarvam AI (Indic ASR) access.
+    SARVAM_API_KEY   — Sarvam AI (supported Indic languages) access.
     """
 
     def __init__(self, fonts_dir: str = "./assets/fonts"):
@@ -201,8 +208,12 @@ class LekhaEngine:
         openai_key  = os.environ.get("OPENAI_API_KEY")
         sarvam_key  = os.environ.get("SARVAM_API_KEY")
 
-        self._openai = _OpenAI(api_key=openai_key) if _OpenAI and openai_key else None
-        self._sarvam = _SarvamAI(api_key=sarvam_key) if _SarvamAI and sarvam_key else None
+        self._openai = _OpenAI(
+            api_key=openai_key, timeout=PROVIDER_TIMEOUT_SECONDS, max_retries=0,
+        ) if _OpenAI and openai_key else None
+        self._sarvam = _SarvamAI(
+            api_subscription_key=sarvam_key, timeout=PROVIDER_TIMEOUT_SECONDS,
+        ) if _SarvamAI and sarvam_key else None
 
     # -----------------------------------------------------------------------
     # 1. Transcription
@@ -212,8 +223,8 @@ class LekhaEngine:
         """
         Transcribe an audio/video file and return word-level timestamps.
 
-        Dispatches to Sarvam AI for supported Indic languages; falls back
-        to OpenAI Whisper for all others.
+        Uses Sarvam AI for Hindi, Tamil, Telugu, Kannada and Malayalam.
+        Other language codes use OpenAI Whisper.
 
         Parameters
         ----------
@@ -227,9 +238,10 @@ class LekhaEngine:
         list[dict]
             Each element: ``{"word": str, "start": float, "end": float}``
         """
-        if language in INDIC_FONTS:
-            return self._transcribe_sarvam(audio_path, language)
-        return self._transcribe_whisper(audio_path, language)
+        base_language = language.split("-", 1)[0].lower()
+        if base_language in SARVAM_LANGUAGES:
+            return self._transcribe_sarvam(audio_path, f"{base_language}-IN")
+        return self._transcribe_whisper(audio_path, base_language)
 
     def _transcribe_whisper(self, audio_path: str, language: str) -> list[dict]:
         """Whisper word-level transcription via the OpenAI API."""
@@ -262,11 +274,15 @@ class LekhaEngine:
             response = self._sarvam.speech_to_text.transcribe(
                 file=f,
                 language_code=language,
-                with_timestamps=True,
+                model="saaras:v4",
+                mode="transcribe",
+                timestamp_granularity="word",
+                request_options={"max_retries": 0},
             )
         return [
             {"word": w.text.strip(), "start": w.start, "end": w.end}
             for w in (response.words or [])
+            if w.start is not None and w.end is not None
         ]
 
     # -----------------------------------------------------------------------
@@ -452,7 +468,7 @@ class LekhaEngine:
 
             # Assign sentence type — interleave strictly
             # Choose a type different from previous
-            available_types = [t for t in type_sequence if t \!= prev_type]
+            available_types = [t for t in type_sequence if t != prev_type]
             # Rotate deterministically: idx mod 3
             stype = type_sequence[idx % 3]
             if stype == prev_type:
@@ -481,7 +497,7 @@ class LekhaEngine:
             # Pick IMP word — longest word with 4+ chars
             words_list = sentence.split()
             imp_word = max(
-                (w.strip(".,\!?;:\"'") for w in words_list if len(w.strip(".,\!?;:\"'")) >= 4),
+                (w.strip(".,!?;:\"'") for w in words_list if len(w.strip(".,!?;:\"'")) >= 4),
                 key=len,
                 default=words_list[-1] if words_list else "",
             )
@@ -530,6 +546,8 @@ class LekhaEngine:
         if not hex_color:
             return "&HFFFFFF"
         hex_color = hex_color.strip().lstrip("#")
+        if not re.fullmatch(r"[0-9A-Fa-f]{3}(?:[0-9A-Fa-f]{3})?", hex_color):
+            return "&HFFFFFF"
         if len(hex_color) == 3:
             hex_color = "".join(c * 2 for c in hex_color)
         r, g, b = hex_color[0:2], hex_color[2:4], hex_color[4:6]
@@ -590,6 +608,8 @@ class LekhaEngine:
             Complete ``.ass`` file content, ready to write to disk.
         """
         font_name       = style_config.get("font_name",        DEFAULT_FONT)
+        if not isinstance(font_name, str) or re.search(r"[,\x00-\x1f]", font_name):
+            font_name = DEFAULT_FONT
         font_size       = style_config.get("font_size",        24)
         primary_color   = self._hex_to_ass(style_config.get("primary_color",   "#FFFFFF"))
         secondary_color = self._hex_to_ass(style_config.get("secondary_color", "#FF4500"))
@@ -634,10 +654,10 @@ class LekhaEngine:
                 parts = []
                 for w in group["words"]:
                     dur_cs = max(1, int(round((w["end"] - w["start"]) * 100)))
-                    parts.append(f"{{\\k{dur_cs}}}{w['word']}")
+                    parts.append(f"{{\\k{dur_cs}}}{ass_dialogue(w['word'])}")
                 text = " ".join(parts)
             else:
-                text = group["text"]
+                text = ass_dialogue(group["text"])
 
             dialogue_lines.append(
                 f"Dialogue: 0,{t_start},{t_end},Default,,0,0,0,,{text}"
